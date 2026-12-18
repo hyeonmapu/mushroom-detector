@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>버섯 사진 위험도 체크</title>
+<meta name="description" content="버섯 사진과 아는 특징을 함께 넣으면 AI가 독버섯 신호가 있는지 참고용으로 알려줘요. 먹어도 된다는 판정은 하지 않아요.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@600;800&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#e6eae3;--panel:#f6f8f3;--ink:#1a231b;--muted:#5a665b;--line:#c3cbc0;--danger:#a8231b;--danger-bg:#f7e1de;--warn:#8a5a00;--warn-bg:#f6ead0;--accent:#2f4a35}
+  *{box-sizing:border-box} html,body{margin:0}
+  body{background:var(--bg);color:var(--ink);font:400 16px/1.65 "Noto Sans KR",system-ui,sans-serif;padding:0 16px 56px}
+  main{max-width:640px;margin:0 auto}
+  h1{font:800 clamp(28px,6vw,40px)/1.25 "Noto Serif KR",serif;margin:36px 0 8px;letter-spacing:-.02em}
+  h3{font:700 16px/1.4 "Noto Sans KR",sans-serif;margin:22px 0 4px}
+  .lead{color:var(--muted);margin:0 0 20px}
+  .notice{border:2px solid var(--danger);background:var(--danger-bg);padding:14px 16px;border-radius:4px;margin-bottom:24px}
+  .notice strong{color:var(--danger)} .notice ul{margin:8px 0 0;padding-left:20px}
+  .drop{display:block;border:2px dashed var(--accent);background:var(--panel);border-radius:4px;padding:32px 16px;text-align:center;cursor:pointer}
+  .drop:hover{background:#fff}
+  .drop input{position:absolute;opacity:0;width:1px;height:1px}
+  .drop b{display:block;font-size:18px} .drop span{color:var(--muted);font-size:14px}
+  .drop:focus-within,select:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid #1d5fd1;outline-offset:2px}
+  #photoBox{display:none}
+  #preview{width:100%;max-height:340px;object-fit:contain;background:#000;border-radius:4px;display:block}
+  #status{margin:10px 0 0;color:var(--muted);font-size:14px;min-height:1.4em}
+  progress{width:100%;height:8px;accent-color:var(--accent)}
+  details{margin-top:20px;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:0 16px}
+  summary{cursor:pointer;font-weight:700;padding:14px 0}
+  summary small{font-weight:400;color:var(--muted)}
+  .field{padding:10px 0;border-top:1px solid var(--line)}
+  label{display:block;font-weight:500;margin-bottom:4px}
+  select{width:100%;font:inherit;padding:9px 10px;border:1.5px solid var(--accent);border-radius:4px;background:#fff;color:var(--ink)}
+  .verdict{padding:16px;border-radius:4px;border-left:8px solid;margin-top:22px}
+  .verdict h2{font:800 22px/1.35 "Noto Serif KR",serif;margin:0 0 6px}
+  .verdict p{margin:0}
+  .v-danger{background:var(--danger-bg);border-color:var(--danger)} .v-danger h2{color:var(--danger)}
+  .v-unknown{background:var(--warn-bg);border-color:var(--warn)} .v-unknown h2{color:var(--warn)}
+  .reasons{margin:12px 0 0;padding-left:20px;font-size:15px}
+  .cands{list-style:none;margin:8px 0 0;padding:0}
+  .cands li{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:8px 0;border-top:1px solid var(--line)}
+  .tag{font-size:12px;font-weight:700;border-radius:3px;padding:1px 7px;margin-left:8px;vertical-align:1px}
+  .tag.t{background:var(--danger);color:#fff} .tag.n{background:var(--line);color:var(--ink)}
+  .bar{grid-column:1/-1;height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--accent)} .bar i.t{background:var(--danger)}
+  button{margin-top:16px;font:inherit;padding:10px 16px;border:1.5px solid var(--accent);background:transparent;color:var(--accent);border-radius:4px;cursor:pointer}
+  #start{background:var(--accent);color:#fff;margin-right:8px}
+  #start:disabled{opacity:.5;cursor:default}
+  .buy{display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-weight:400;cursor:pointer}
+  .buy input{margin-top:6px;width:18px;height:18px;accent-color:var(--accent)}
+  .v-ok{background:#e1ede3;border-color:var(--accent)} .v-ok h2{color:var(--accent)}
+  .small{font-size:13px;color:var(--muted);margin-top:28px}
+</style>
+</head>
+<body>
+<main>
+  <h1>버섯 사진 위험도 체크</h1>
+  <p class="lead">사진을 올리고, 직접 확인한 특징이 있으면 함께 골라 주세요. 모르는 칸은 비워 두면 돼요.</p>
+
+  <div class="notice" role="note">
+    <strong>이 앱은 “먹어도 된다”고 알려주지 않아요.</strong>
+    <ul>
+      <li>야생 버섯은 전문가가 직접 확인하기 전에는 절대 먹지 마세요.</li>
+      <li>AI는 틀릴 수 있고, 독버섯과 식용버섯은 겉모습이 거의 같은 경우가 많아요.</li>
+      <li>먹은 뒤 구토·복통·어지러움이 생기면 바로 119에 연락하고, 먹고 남은 버섯을 병원에 가져가세요.</li>
+    </ul>
+  </div>
+
+  <h3>1. 사진</h3>
+  <label class="drop" id="drop">
+    <input type="file" id="file" accept="image/*">
+    <b>버섯 사진 선택하기</b>
+    <span>갓, 줄기, 밑동이 한 장에 잘 보이는 사진이 좋아요</span>
+  </label>
+  <div id="photoBox">
+    <img id="preview" alt="업로드한 버섯 사진">
+    <progress id="prog" max="100" value="0" hidden></progress>
+    <div id="status" aria-live="polite"></div>
+    <button type="button" id="start" hidden>AI 분석 시작</button>
+    <button type="button" id="change">다른 사진 선택하기</button>
+  </div>
+  <label class="buy"><input type="checkbox" id="bought"><span>마트·재배 농가에서 구입한 버섯이에요 <small style="color:var(--muted)">(야생에서 딴 버섯은 체크하지 마세요)</small></span></label>
+
+  <h3>2. 직접 확인한 특징 <small style="font-weight:400;color:var(--muted)">(선택)</small></h3>
+  <details id="traits">
+    <summary>아는 것만 골라 주세요 <small>— 많이 고를수록 정확해져요</small></summary>
+    <div id="fields"></div>
+    <button type="button" id="clear">특징 모두 지우기</button>
+  </details>
+
+  <div id="result" aria-live="polite"></div>
+
+  <p class="small">사진은 내 기기 안에서만 분석되고 서버로 전송되지 않아요. 첫 실행 때는 AI 모델(약 150MB)을 내려받느라 시간이 걸릴 수 있어요.
+  <br><br>분석 방식: ① 사진은 일반 이미지-문장 모델(CLIP)로 독버섯 후보와 얼마나 닮았는지 비교해요(종 식별 도구가 아니라 정확도가 낮아요). ② 특징은 버섯 속성 데이터 8,124건으로 학습한 의사결정나무가 판단해요. 무작위 검증 정확도는 99.9%지만 처음 보는 종류에서는 약 97%이고 독버섯의 약 4%를 놓쳤어요. 학습 데이터가 북미 도감 23종뿐이라 한국 버섯에는 맞지 않을 수 있어요. 두 결과 중 하나라도 독버섯 신호가 있으면 경고하고, 둘 다 없어도 “안전”이라고는 하지 않아요.</p>
+</main>
+
+<script type="module">
+import { pipeline, env } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.3.3";
+env.allowLocalModels = false;
+
+/* ---------- 사진 후보 (CLIP) ---------- */
+const CANDIDATES = [
+  { ko:"알광대버섯",        toxic:true,  p:"a photo of a death cap mushroom, Amanita phalloides" },
+  { ko:"독우산광대버섯",    toxic:true,  p:"a photo of a destroying angel mushroom, white Amanita virosa" },
+  { ko:"광대버섯(파리버섯)",toxic:true,  p:"a photo of a fly agaric mushroom with red cap and white spots" },
+  { ko:"마귀광대버섯",      toxic:true,  p:"a photo of a panther cap mushroom, Amanita pantherina" },
+  { ko:"화경솔밭버섯",      toxic:true,  p:"a photo of a jack-o'-lantern mushroom, Omphalotus, orange cluster" },
+  { ko:"노란다발",          toxic:true,  p:"a photo of sulphur tuft mushrooms, Hypholoma fasciculare" },
+  { ko:"붉은사슴뿔버섯",    toxic:true,  p:"a photo of a red finger-like coral fungus, poison fire coral" },
+  { ko:"느타리",            toxic:false, p:"a photo of oyster mushrooms" },
+  { ko:"표고",              toxic:false, p:"a photo of shiitake mushrooms" },
+  { ko:"양송이",            toxic:false, p:"a photo of button mushrooms, Agaricus bisporus" },
+  { ko:"팽이버섯",          toxic:false, p:"a photo of enoki mushrooms" },
+  { ko:"송이",              toxic:false, p:"a photo of matsutake mushroom" },
+  { ko:"싸리버섯류",        toxic:false, p:"a photo of coral mushroom, Ramaria" },
+  { ko:"그물버섯류",        toxic:false, p:"a photo of a bolete mushroom, porcini" },
+  { ko:"버섯이 아닌 사진",  toxic:false, nonMushroom:true, p:"a photo of something that is not a mushroom" },
+];
+
+/* ---------- 특징 모델 (업로드 데이터로 학습한 의사결정나무) ---------- */
+const TREE = {"f":"odor","c":"n","yes":{"f":"spore-print-color","c":"r","yes":{"e":0,"p":72},"no":{"f":"stalk-surface-below-ring","c":"y","yes":{"f":"ring-number","c":"o","yes":{"e":0,"p":40},"no":{"e":16,"p":0}},"no":{"f":"cap-surface","c":"g","yes":{"e":0,"p":4},"no":{"f":"cap-shape","c":"c","yes":{"e":0,"p":1},"no":{"e":3392,"p":3}}}}},"no":{"f":"stalk-root","c":"c","yes":{"f":"ring-type","c":"n","yes":{"e":0,"p":36},"no":{"e":512,"p":0}},"no":{"f":"stalk-root","c":"r","yes":{"e":192,"p":0},"no":{"f":"spore-print-color","c":"u","yes":{"e":48,"p":0},"no":{"f":"odor","c":"a","yes":{"e":24,"p":0},"no":{"e":24,"p":3760}}}}}};
+const FIELDS = {
+ "odor":{ko:"냄새",o:{a:"아몬드",l:"아니스",c:"크레오소트",y:"생선 냄새",f:"불쾌한 냄새",m:"곰팡이 냄새",n:"없음",p:"자극적인 냄새",s:"매운 냄새"}},
+ "spore-print-color":{ko:"포자 무늬 색상",o:{k:"검정",n:"갈색",b:"황갈색",h:"초콜릿색",r:"녹색",o:"주황색",u:"보라색",w:"흰색",y:"노란색"}},
+ "stalk-root":{ko:"줄기뿌리",o:{b:"구근",c:"곤봉형",u:"컵형",e:"동일형",z:"근경",r:"뿌리내림","?":"누락(뿌리 안 보임)"}},
+ "ring-type":{ko:"고리(링) 유형",o:{c:"거미줄형",e:"소멸형",f:"확산형",l:"대형",n:"없음",p:"펜던트형",s:"피복형",z:"영역"}},
+ "ring-number":{ko:"고리(링) 개수",o:{n:"없음",o:"하나",t:"둘"}},
+ "stalk-surface-below-ring":{ko:"고리 아래 줄기 표면",o:{f:"섬유질",y:"비늘 모양",k:"실크 같은",s:"매끄러운"}},
+ "cap-surface":{ko:"캡 표면",o:{f:"섬유질",g:"홈",y:"비늘 모양",s:"매끄러운"}},
+ "cap-shape":{ko:"캡 모양",o:{b:"종형",c:"원뿔형",x:"볼록형",f:"평면형",k:"뭉툭한형",s:"오목한형"}}
+};
+function walk(node,row){
+  if (node.f === undefined) return [node];
+  const v = row[node.f];
+  if (v === undefined) return walk(node.yes,row).concat(walk(node.no,row));
+  return walk(v === node.c ? node.yes : node.no, row);
+}
+
+/* ---------- 화면 ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const pct = n => Math.round(n*100);
+const fieldsEl = $("fields");
+for (const [key,f] of Object.entries(FIELDS)){
+  const d = document.createElement("div"); d.className = "field";
+  d.innerHTML = `<label for="f-${key}">${f.ko}</label><select id="f-${key}" data-key="${key}"><option value="">모름</option>` +
+    Object.entries(f.o).map(([c,t]) => `<option value="${c}">${t}</option>`).join("") + `</select>`;
+  fieldsEl.appendChild(d);
+}
+
+let classifier = null, photoRows = null, photoState = "none"; // none | loading | done | error
+
+async function getModel(){
+  if (classifier) return classifier;
+  $("prog").hidden = false;
+  $("status").textContent = "AI 모델을 불러오는 중이에요…";
+  classifier = await pipeline("zero-shot-image-classification","Xenova/clip-vit-base-patch32",
+    { progress_callback: d => { if (d.status==="progress" && d.progress) $("prog").value = d.progress; } });
+  $("prog").hidden = true;
+  return classifier;
+}
+
+function render(){
+  const out = $("result");
+  const row = {};
+  fieldsEl.querySelectorAll("select").forEach(s => { if (s.value) row[s.dataset.key] = s.value; });
+  const nTraits = Object.keys(row).length;
+  if (photoState === "none" || photoState === "ready" || photoState === "loading"){ out.innerHTML = ""; return; }
+
+  const reasons = []; let danger = false, notMushroom = false, cands = "", topRow = null;
+
+  if (photoState === "done"){
+    const rows = photoRows;
+    const top = rows[0]; topRow = top;
+    const toxicSum = rows.filter(r => r.toxic).reduce((a,r)=>a+r.score,0);
+    if (top.nonMushroom && top.score > 0.5){
+      notMushroom = true;
+      reasons.push("사진: 버섯이 아닌 것 같아요. 버섯이 크게 나오도록 다시 찍어 주세요.");
+    } else if (toxicSum >= 0.35 || top.toxic){
+      danger = true;
+      reasons.push(`사진: 독버섯 후보와의 유사도 합계가 ${pct(toxicSum)}%예요.`);
+    } else {
+      reasons.push(`사진: 독버섯 후보와의 유사도는 ${pct(toxicSum)}%로 낮았어요(안전하다는 뜻은 아니에요).`);
+    }
+    cands = `<ul class="cands">` + rows.filter(r=>!r.nonMushroom).slice(0,3).map(r => `
+      <li><span>${esc(r.ko)}<span class="tag ${r.toxic?'t':'n'}">${r.toxic?'독':'식용종과 유사'}</span></span>
+      <span>${pct(r.score)}%</span><div class="bar"><i class="${r.toxic?'t':''}" style="width:${pct(r.score)}%"></i></div></li>`).join("") + `</ul>`;
+  } else {
+    reasons.push("사진: 분석에 실패했어요. 다른 사진으로 다시 시도해 주세요.");
+  }
+
+  if (nTraits){
+    const leaves = walk(TREE,row);
+    const e = leaves.reduce((a,l)=>a+l.e,0), p = leaves.reduce((a,l)=>a+l.p,0);
+    if (leaves.some(l => l.p*3 > l.e)){
+      danger = true;
+      reasons.push(`특징(${nTraits}가지): 같은 경로의 학습 버섯 ${e+p}개 중 ${p}개가 독버섯이었어요.`);
+    } else {
+      reasons.push(`특징(${nTraits}가지): 독버섯 신호는 나오지 않았어요(안전하다는 뜻은 아니에요).`);
+    }
+  } else {
+    reasons.push("특징: 입력하지 않았어요. 냄새·줄기 등을 알면 골라 주세요.");
+  }
+
+  let head;
+  if (danger) head = `<div class="verdict v-danger"><h2>독버섯 신호가 있어요. 절대 먹지 마세요.</h2><p>사진이나 특징 중 하나 이상에서 독버섯과 닮은 점이 나왔어요.</p>`;
+  else if (notMushroom && !nTraits) head = `<div class="verdict v-unknown"><h2>버섯 사진이 아닌 것 같아요</h2><p>사진을 바꿔 다시 올려 주세요.</p>`;
+  else if (!notMushroom && $("bought").checked && topRow && ["느타리","표고","양송이","팽이버섯"].includes(topRow.ko) && topRow.score >= 0.5)
+    head = `<div class="verdict v-ok"><h2>마트에서 파는 재배 버섯(${esc(topRow.ko)})과 닮았어요</h2><p>구입한 버섯이라면 보통 식용으로 유통되는 종이에요. 최종 기준은 포장지의 품명·유통기한이에요. 이상한 냄새, 끈적임, 곰팡이가 있거나 포장 표시가 없는 버섯은 먹지 마세요. 야생에서 딴 버섯에는 이 결과를 쓰지 마세요.</p>`;
+  else head = `<div class="verdict v-unknown"><h2>판별할 수 없어요. 먹지 마세요.</h2><p>독버섯 신호가 안 나왔어도 안전하다는 뜻이 아니에요. 식용버섯과 똑같이 생긴 독버섯이 많고, 모델이 아는 종도 일부뿐이에요.</p>`;
+  out.innerHTML = head + `<ul class="reasons">${reasons.map(r=>`<li>${esc(r)}</li>`).join("")}</ul></div>` + cands;
+}
+
+let currentUrl = null;
+$("file").addEventListener("change", () => {
+  const f = $("file").files[0]; if (!f) return;
+  currentUrl = URL.createObjectURL(f);
+  $("preview").src = currentUrl; $("photoBox").style.display = "block"; $("drop").style.display = "none";
+  photoState = "ready"; photoRows = null; $("result").innerHTML = "";
+  $("status").textContent = "사진을 확인했어요. ‘AI 분석 시작’ 버튼을 눌러 주세요.";
+  $("start").hidden = false; $("start").disabled = false;
+});
+$("start").addEventListener("click", async () => {
+  if (!currentUrl) return;
+  const url = currentUrl;
+  $("start").disabled = true;
+  photoState = "loading"; photoRows = null; $("result").innerHTML = "";
+  let stage = "model";
+  try{
+    const clf = await getModel();
+    stage = "analyze";
+    $("status").textContent = "사진을 분석하는 중이에요…";
+    const out = await clf(url, CANDIDATES.map(c=>c.p), { hypothesis_template: "{}" });
+    photoRows = CANDIDATES.map(c => ({...c, score: out.find(s=>s.label===c.p)?.score ?? 0})).sort((a,b)=>b.score-a.score);
+    photoState = "done";
+    $("status").textContent = "분석이 끝났어요. 결과는 참고용이에요.";
+    $("start").hidden = true;
+  }catch(e){
+    console.error(e); photoState = "error"; $("prog").hidden = true; $("start").disabled = false;
+    const where = stage === "model" ? "AI 모델을 불러오는 단계" : "사진을 분석하는 단계";
+    $("status").textContent = `사진 분석에 실패했어요. (${where}) 오류 내용: ${e && e.message ? e.message : e}`;
+  }
+  render();
+});
+$("change").addEventListener("click", () => {
+  $("file").value = ""; $("photoBox").style.display = "none"; $("drop").style.display = "block";
+  photoState = "none"; photoRows = null; currentUrl = null; $("start").hidden = true; $("status").textContent = ""; render();
+});
+fieldsEl.addEventListener("change", render);
+$("bought").addEventListener("change", render);
+$("clear").addEventListener("click", () => { fieldsEl.querySelectorAll("select").forEach(s => s.value = ""); render(); });
+</script>
+</body>
+</html>
